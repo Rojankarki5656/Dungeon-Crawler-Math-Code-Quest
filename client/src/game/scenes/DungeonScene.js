@@ -1,3 +1,4 @@
+import { audio } from "../../lib/audio";
 import Phaser from "phaser";
 import { bridge } from "../bridge";
 import {
@@ -270,6 +271,11 @@ export class DungeonScene extends Phaser.Scene {
       this.player.body.setVelocity((vx / len) * MOVE_SPEED, (vy / len) * MOVE_SPEED);
       // Face left/right by flipping
       if (vx !== 0) this.player.setFlipX(vx < 0);
+      // Footsteps
+      if (this.time.now - (this._lastStep || 0) > 300) {
+        this._lastStep = this.time.now;
+        audio.sfx("step");
+      }
     } else {
       this.player.body.setVelocity(0);
     }
