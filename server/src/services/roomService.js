@@ -8,7 +8,7 @@ import { eventBus } from "../events/eventBus.js";
 import { EVENTS } from "../events/eventTypes.js";
 
 const codeGen = customAlphabet("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", 6);
-const MAX_PLAYERS = 4;
+export const DEFAULT_MAX_PLAYERS = 4;
 
 async function _uniqueCode() {
   for (let i = 0; i < 8; i++) {
@@ -41,7 +41,7 @@ async function _spawnMonsters(dungeonId) {
   });
 }
 
-export async function createRoom(ownerId, { dungeonId, isPrivate = false, soloMode = false }) {
+export async function createRoom(ownerId, { dungeonId, isPrivate = false, soloMode = false, maxPlayers = DEFAULT_MAX_PLAYERS }) {
   const dungeon = await assertCanEnter(ownerId, dungeonId);
   const owner = await User.findById(ownerId);
   if (!owner) throw new NotFoundError("User not found");
@@ -81,7 +81,9 @@ export async function createRoom(ownerId, { dungeonId, isPrivate = false, soloMo
     dungeon: dungeon._id,
     isPrivate: soloMode || isPrivate, // solo rooms never show in lobby
     soloMode,
-    status: "WAITING",
+    maxPlayers: soloMode ? 1 : maxPlayers,
+    // Solo rooms start immediately; multiplayer rooms wait in the lobby until the host starts.
+    status: soloMode ? "ACTIVE" : "WAITING",
     monsters,
     players: [{ user: owner._id, health: owner.health, level: owner.level, x: 0, y: 0 }],
   });
@@ -104,11 +106,12 @@ export async function joinRoom(userId, code) {
     throw new AuthorizationError("This room is private to its owner");
   }
 
-  if (room.status !== "WAITING") throw new GameStateError("Room not accepting players");
+  if (room.status === "FINISHED") throw new GameStateError("Room has closed");
   if (room.players.some((p) => String(p.user) === String(userId))) {
-    return room; // idempotent re-join (also handles solo resume)
+    return room; // idempotent re-join (members can always come back, also handles solo resume)
   }
-  if (room.players.length >= MAX_PLAYERS) throw new GameStateError("Room is full");
+  if (room.status !== "WAITING") throw new GameStateError("This game has already started");
+  if (room.players.length >= (room.maxPlayers || DEFAULT_MAX_PLAYERS)) throw new GameStateError("Room is full");
 
   const user = await User.findById(userId);
   if (!user) throw new NotFoundError("User not found");
@@ -195,4 +198,38 @@ export async function listOpenRooms() {
     .sort({ createdAt: -1 })
     .limit(50)
     .lean();
+}
+
+/** Host-only: move the room from the lobby into the dungeon. */
+export async function startRoom(userId, code) {
+  const room = await GameRoom.findOne({ code: code.toUpperCase() });
+  if (!room) throw new NotFoundError("Room not found");
+  if (String(room.owner) !== String(userId)) {
+    throw new AuthorizationError("Only the host can start the game");
+  }
+  if (room.status === "ACTIVE") return room; // idempotent
+  if (room.status !== "WAITING") throw new GameStateError("Room has closed");
+  room.status = "ACTIVE";
+  await room.save();
+  return room;
+}
+
+/** Host-only: change lobby settings (player limit, visibility) while waiting. */
+export async function updateRoomSettings(userId, code, { maxPlayers, isPrivate }) {
+  const room = await GameRoom.findOne({ code: code.toUpperCase() });
+  if (!room) throw new NotFoundError("Room not found");
+  if (String(room.owner) !== String(userId)) {
+    throw new AuthorizationError("Only the host can change room settings");
+  }
+  if (room.soloMode) throw new GameStateError("Solo rooms have no settings");
+  if (room.status !== "WAITING") throw new GameStateError("Settings are locked once the game starts");
+  if (maxPlayers !== undefined) {
+    if (maxPlayers < room.players.length) {
+      throw new GameStateError(`${room.players.length} players are already in the room`);
+    }
+    room.maxPlayers = maxPlayers;
+  }
+  if (isPrivate !== undefined) room.isPrivate = isPrivate;
+  await room.save();
+  return room;
 }
