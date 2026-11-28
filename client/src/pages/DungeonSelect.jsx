@@ -9,6 +9,8 @@ export default function DungeonSelect() {
   const [dungeons, setDungeons] = useState([]);
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(null); // `${dungeonId}:${mode}` while creating
+  const [setupId, setSetupId] = useState(null); // dungeon whose "Play Online" setup is open
+  const [maxPlayers, setMaxPlayers] = useState(4);
 
   useEffect(() => {
     (async () => {
@@ -24,6 +26,7 @@ export default function DungeonSelect() {
       const room = await apiPost("/game/rooms", {
         dungeonId: d._id,
         soloMode: mode === "solo",
+        ...(mode === "solo" ? {} : { maxPlayers }),
       });
       navigate(`/room/${room.code}`);
     } catch (e) {
@@ -38,7 +41,7 @@ export default function DungeonSelect() {
       <div>
         <h1 className="font-pixel text-xl text-gold-bright">Choose a Dungeon</h1>
         <p className="font-mono text-sm text-parchment/60 mt-1">
-          Solo for a private run (progress saves when you leave). Play Online to host a party.
+          Solo for a private run (progress saves when you leave). Play Online to open a lobby, invite friends, and set the player limit.
         </p>
       </div>
       {err && <div className="font-mono text-sm text-blood-bright">⚠ {err}</div>}
@@ -71,15 +74,54 @@ export default function DungeonSelect() {
                   >
                     {busy === `${d._id}:solo` ? "Entering…" : "Play Solo"}
                   </PixelButton>
-                  <PixelButton
-                    variant="secondary"
-                    size="sm"
-                    className="w-full"
-                    disabled={busy !== null}
-                    onClick={() => enter(d, "multiplayer")}
-                  >
-                    {busy === `${d._id}:multiplayer` ? "Creating…" : "Play Online"}
-                  </PixelButton>
+                  {setupId === d._id ? (
+                    <div className="border-2 border-ink-600 bg-ink-800 p-3 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="font-pixel text-[10px] uppercase tracking-widest text-gold-bright">
+                          Max Players
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <PixelButton
+                            type="button" variant="secondary" size="sm"
+                            disabled={maxPlayers <= 2}
+                            onClick={() => setMaxPlayers((n) => Math.max(2, n - 1))}
+                          >−</PixelButton>
+                          <span className="font-pixel text-sm text-parchment w-6 text-center">{maxPlayers}</span>
+                          <PixelButton
+                            type="button" variant="secondary" size="sm"
+                            disabled={maxPlayers >= 8}
+                            onClick={() => setMaxPlayers((n) => Math.min(8, n + 1))}
+                          >+</PixelButton>
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <PixelButton
+                          variant="ghost" size="sm" className="flex-1"
+                          disabled={busy !== null}
+                          onClick={() => setSetupId(null)}
+                        >
+                          Cancel
+                        </PixelButton>
+                        <PixelButton
+                          size="sm" className="flex-1"
+                          disabled={busy !== null}
+                          onClick={() => enter(d, "multiplayer")}
+                        >
+                          {busy === `${d._id}:multiplayer` ? "Creating…" : "Create Lobby"}
+                        </PixelButton>
+                      </div>
+                    </div>
+                  ) : (
+                    <PixelButton
+                      variant="secondary"
+                      size="sm"
+                      className="w-full"
+                      disabled={busy !== null}
+                      onClick={() => setSetupId(d._id)}
+                    >
+                      Play Online
+                    </PixelButton>
+                  )}
                 </div>
               )}
             </PixelPanel>

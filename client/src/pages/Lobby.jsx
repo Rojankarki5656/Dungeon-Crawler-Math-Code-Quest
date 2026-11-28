@@ -71,7 +71,7 @@ export default function Lobby() {
                       </div>
                     </div>
                     <div className="font-mono text-xs text-parchment/50">
-                      {r.players?.length || 0}/4
+                      {r.players?.length || 0}/{r.maxPlayers || 4}
                     </div>
                     <PixelButton size="sm" onClick={() => joinRoom(r.code)} disabled={busy}>
                       Join

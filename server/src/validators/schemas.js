@@ -28,6 +28,12 @@ export const createRoomSchema = z.object({
   dungeonId: z.string().min(1),
   isPrivate: z.boolean().optional().default(false),
   soloMode: z.boolean().optional().default(false),
+  maxPlayers: z.number().int().min(2).max(8).optional().default(4),
+});
+
+export const updateRoomSettingsSchema = z.object({
+  maxPlayers: z.number().int().min(2).max(8).optional(),
+  isPrivate: z.boolean().optional(),
 });
 
 export const useItemSchema = z.object({

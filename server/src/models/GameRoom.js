@@ -33,6 +33,7 @@ const gameRoomSchema = new mongoose.Schema({
   players: [playerSlot],
   monsters: [monsterInstance],
   status: { type: String, enum: ["WAITING", "ACTIVE", "FINISHED"], default: "WAITING" },
+  maxPlayers: { type: Number, default: 4, min: 2, max: 8 },
   isPrivate: { type: Boolean, default: false },
   soloMode: { type: Boolean, default: false, index: true },
   pausedAt: { type: Date, default: null },

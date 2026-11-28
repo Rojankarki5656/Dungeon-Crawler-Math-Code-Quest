@@ -9,6 +9,7 @@ import { PixelInput } from "../components/ui/PixelInput";
 import { HealthBar } from "../components/ui/Bars";
 import { PhaserGame } from "../game/PhaserGame";
 import { bridge } from "../game/bridge";
+import { RoomLobby } from "./RoomLobby";
 
 export default function Room() {
   const { code } = useParams();
@@ -61,12 +62,17 @@ export default function Room() {
       bridge.emit("remote-joined", payload);
       try { setRoom(await apiGet(`/game/rooms/${code}`)); } catch { /* ignore */ }
     };
-    const onPlayerLeft = ({ userId }) => {
+    const onPlayerLeft = async ({ userId }) => {
       bridge.emit("remote-left", { userId });
       setRoom((r) =>
         r ? { ...r, players: r.players.filter((p) => String(p.user?._id || p.user) !== userId) } : r
       );
+      // Refetch so host hand-over / authoritative player list stays correct
+      try { setRoom(await apiGet(`/game/rooms/${code}`)); } catch { /* ignore */ }
     };
+    const onRoomStarted = () => setRoom((r) => (r ? { ...r, status: "ACTIVE" } : r));
+    const onRoomUpdated = ({ maxPlayers, isPrivate }) =>
+      setRoom((r) => (r ? { ...r, maxPlayers, isPrivate } : r));
     const onPlayerMoved = (payload) => bridge.emit("remote-moved", payload);
     const onChat = (msg) => setChat((c) => [...c, msg]);
     const onMonsterUpdated = (payload) => {
@@ -107,6 +113,8 @@ export default function Room() {
     socket.on("monster:defeated", onMonsterDefeated);
     socket.on("system:message", onSystem);
     socket.on("player:damaged", onPlayerDamaged);
+    socket.on("room:started", onRoomStarted);
+    socket.on("room:updated", onRoomUpdated);
 
     return () => {
       cancelled = true;
@@ -119,6 +127,8 @@ export default function Room() {
       socket.off("monster:defeated", onMonsterDefeated);
       socket.off("system:message", onSystem);
       socket.off("player:damaged", onPlayerDamaged);
+      socket.off("room:started", onRoomStarted);
+      socket.off("room:updated", onRoomUpdated);
 
       // Delayed REST leave. If StrictMode immediately re-mounts,
       // the next effect's setup clears this timer before it fires.
@@ -193,6 +203,26 @@ export default function Room() {
           </>
         )}
       </div>
+    );
+  }
+
+  // Multiplayer rooms stay in the lobby until the host presses "Play Online"
+  if (room.status === "WAITING" && !room.soloMode) {
+    return (
+      <RoomLobby
+        room={room}
+        user={user}
+        error={error}
+        setError={setError}
+        onLeave={leave}
+        onStarted={() => setRoom((r) => ({ ...r, status: "ACTIVE" }))}
+        onRoomChange={(patch) => setRoom((r) => ({ ...r, ...patch }))}
+        chat={chat}
+        chatInput={chatInput}
+        setChatInput={setChatInput}
+        sendChat={sendChat}
+        chatEndRef={chatEndRef}
+      />
     );
   }
 
