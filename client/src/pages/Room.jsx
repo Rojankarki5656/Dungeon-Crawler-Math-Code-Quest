@@ -10,6 +10,7 @@ import { HealthBar } from "../components/ui/Bars";
 import { PhaserGame } from "../game/PhaserGame";
 import { bridge } from "../game/bridge";
 import { RoomLobby } from "./RoomLobby";
+import { audio } from "../lib/audio";
 
 export default function Room() {
   const { code } = useParams();
@@ -60,6 +61,7 @@ export default function Room() {
 
     const onPlayerJoined = async (payload) => {
       bridge.emit("remote-joined", payload);
+      audio.sfx("join");
       try { setRoom(await apiGet(`/game/rooms/${code}`)); } catch { /* ignore */ }
     };
     const onPlayerLeft = async ({ userId }) => {
@@ -70,13 +72,17 @@ export default function Room() {
       // Refetch so host hand-over / authoritative player list stays correct
       try { setRoom(await apiGet(`/game/rooms/${code}`)); } catch { /* ignore */ }
     };
-    const onRoomStarted = () => setRoom((r) => (r ? { ...r, status: "ACTIVE" } : r));
+    const onRoomStarted = () => {
+      audio.sfx("start");
+      setRoom((r) => (r ? { ...r, status: "ACTIVE" } : r));
+    };
     const onRoomUpdated = ({ maxPlayers, isPrivate }) =>
       setRoom((r) => (r ? { ...r, maxPlayers, isPrivate } : r));
     const onPlayerMoved = (payload) => bridge.emit("remote-moved", payload);
     const onChat = (msg) => setChat((c) => [...c, msg]);
     const onMonsterUpdated = (payload) => {
       bridge.emit("monster-updated", payload);
+      audio.sfx("hit");
       setRoom((r) =>
         r ? {
           ...r,
@@ -90,6 +96,7 @@ export default function Room() {
     };
     const onMonsterDefeated = (payload) => {
       bridge.emit("monster-defeated", payload);
+      audio.sfx("victory");
       setRoom((r) =>
         r ? {
           ...r,
@@ -102,7 +109,7 @@ export default function Room() {
     const onSystem = ({ message }) =>
       setChat((c) => [...c, { system: true, message, timestamp: new Date().toISOString() }]);
     const onPlayerDamaged = ({ userId, health }) => {
-      if (userId === user?._id) updateUser({ health });
+      if (userId === user?._id) { audio.sfx("hurt"); updateUser({ health }); }
     };
 
     socket.on("player:joined", onPlayerJoined);
@@ -163,9 +170,15 @@ export default function Room() {
 
   // bridge → combat modal
   useEffect(() => {
-    const off = bridge.on("request-fight", ({ instanceId }) => setActiveMonsterId(instanceId));
+    const off = bridge.on("request-fight", ({ instanceId }) => { audio.sfx("encounter"); setActiveMonsterId(instanceId); });
     return () => off();
   }, []);
+  // Lobby = menu theme, dungeon = dungeon theme
+  const playing = !!room && (room.soloMode || room.status === "ACTIVE");
+  useEffect(() => {
+    if (!room) return;
+    audio.music(playing ? "dungeon" : "menu");
+  }, [!!room, playing]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { bridge.emit(activeMonsterId ? "combat-open" : "combat-close"); }, [activeMonsterId]);
   useEffect(() => { chatEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [chat.length]);
 
