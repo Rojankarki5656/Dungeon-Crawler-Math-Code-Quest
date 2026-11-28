@@ -1,0 +1,619 @@
+# DungeonQuest --- Mathoria Awaits
+
+DungeonQuest is a pixel-art multiplayer math RPG built around one simple
+idea: **your knowledge is your weapon**. Explore dungeons, encounter
+monsters, solve math questions to attack, earn rewards, level up, and
+unlock harder challenges. Play solo or create an online party with
+friends.
+
+## Table of contents
+
+-   [Game overview](#game-overview)
+-   [Dungeon themes](#dungeon-themes)
+-   [Gameplay](#gameplay)
+-   [Game modes and multiplayer](#game-modes-and-multiplayer)
+-   [Progression and rewards](#progression-and-rewards)
+-   [Main application pages](#main-application-pages)
+-   [Technology stack](#technology-stack)
+-   [Project structure](#project-structure)
+-   [Requirements](#requirements)
+-   [Installation and setup](#installation-and-setup)
+-   [Environment configuration](#environment-configuration)
+-   [Database seed data](#database-seed-data)
+-   [API overview](#api-overview)
+-   [Real-time features](#real-time-features)
+-   [Running the project](#running-the-project)
+-   [Production build](#production-build)
+-   [Notes for contributors](#notes-for-contributors)
+
+## Game overview
+
+The game takes place in **Mathoria**, a fantasy world containing
+dangerous dungeons and monsters. Players create a hero and progress
+through increasingly difficult areas.
+
+Combat is connected to learning: when a player wants to attack, the game
+presents a math question. A correct answer damages the monster and can
+award experience points (XP) and coins. An incorrect answer costs the
+player health. Stronger encounters use higher-difficulty questions and
+more powerful enemies.
+
+The project has two main applications:
+
+-   **Client:** the React interface and Phaser game.
+-   **Server:** the Express API, MongoDB data layer, authentication,
+    game rules, and Socket.IO multiplayer services.
+
+## Dungeon themes
+
+The seeded game data currently defines six dungeons. Each has its own
+visual theme, level requirement, difficulty, and monster pool.
+
+  --------------------------------------------------------------------------
+  Dungeon      Theme          Required level       Difficulty Description
+  ------------ ------------ ---------------- ---------------- --------------
+  Beginner     Stone                       1                1 The starting
+  Dungeon                                                     area for new
+                                                              adventurers.
+
+  Forest       Forest                      2                2 Ancient roots
+  Dungeon                                                     and lurking
+                                                              goblins.
+
+  Skeleton     Crypt                       3                3 A dark burial
+  Crypt                                                       place where
+                                                              bones rattle.
+
+  Goblin       Fortress                    4                4 The stronghold
+  Fortress                                                    of the goblin
+                                                              forces.
+
+  Dark Castle  Castle                      5                5 A castle where
+                                                              dark mages
+                                                              gather.
+
+  Final Boss   Boss                        6                6 The final
+  Dungeon                                                     challenge for
+                                                              experienced
+                                                              heroes.
+  --------------------------------------------------------------------------
+
+Dungeon access is based on the player's level. The server checks the
+level requirement before allowing a player to enter or unlock a dungeon.
+
+### Monster roster
+
+The initial database seed includes these monsters:
+
+  Monster          Health   Damage   XP reward   Coin reward
+  -------------- -------- -------- ----------- -------------
+  Slime                30        5          15             5
+  Goblin               50        8          25            10
+  Skeleton             60       10          35            15
+  Dark Mage            80       15          60            25
+  Dungeon Boss        200       25         200           100
+
+The dungeon seed assigns a selection of these monsters to each dungeon.
+
+## Gameplay
+
+1.  Create an account or log in.
+2.  Enter the lobby and choose a dungeon that your hero is eligible to
+    enter.
+3.  Choose Solo or Online play.
+4.  Explore the dungeon using the Phaser-powered game.
+5.  Engage monsters and request a math question.
+6.  Submit your answer:
+    -   **Correct answer:** damages the monster and awards XP and coins.
+    -   **Incorrect answer:** reduces the player's health.
+7.  Defeat monsters, collect rewards, improve your hero, and work
+    towards the next dungeon.
+
+Questions are generated by the server's question service. The project
+includes a local question provider and an optional teacher-provided API
+integration. Questions are stored with an expiry time and are associated
+with the player and game encounter that requested them.
+
+## Game modes and multiplayer
+
+### Solo mode
+
+Solo mode creates a private, one-player game room. It is intended for
+players who want to explore and play without joining an online party.
+
+### Online multiplayer
+
+Online mode allows players to adventure together.
+
+-   A player creates an online room and selects its maximum capacity (2,
+    3, or 4 players).
+-   The room creator becomes the host.
+-   The game displays a room code and a shareable invitation link.
+-   Other authenticated players can join using the room code or
+    invitation link.
+-   The waiting lobby displays the party members and available places.
+-   Only the host can start the dungeon.
+-   At least two players are required before the host can start.
+-   The server enforces the room capacity so that concurrent join
+    requests cannot exceed the configured limit.
+
+The game uses Socket.IO for real-time room updates, player movement,
+chat, and combat-related events.
+
+## Progression and rewards
+
+Player progression is stored by the backend.
+
+-   **XP:** earned by answering correctly and defeating monsters.
+-   **Levels:** XP contributes to level progression.
+-   **Coins:** awarded for successful answers and encounters; used as
+    the game's currency.
+-   **Health:** incorrect answers and combat events can reduce health.
+-   **Dungeon unlocks:** higher-level dungeons require the appropriate
+    player level.
+-   **Statistics:** the player profile tracks game and question-related
+    statistics.
+-   **Leaderboard:** players can compare their progress.
+
+## Inventory
+
+The inventory stores items owned by a player. The initial seed data
+includes:
+
+  -----------------------------------------------------------------------
+  Item                    Type / rarity           Effect
+  ----------------------- ----------------------- -----------------------
+  Health Potion           Common consumable       Restores 25 HP.
+
+  Greater Potion          Rare consumable         Restores 60 HP.
+
+  XP Scroll               Rare consumable         Grants 100 XP.
+
+  Coin Pouch              Common consumable       Grants 50 coins.
+
+  Heart Crystal           Epic consumable         Permanently increases
+                                                  maximum HP by 20.
+
+  Slime Trophy            Common trophy           A collectible trophy.
+  -----------------------------------------------------------------------
+
+The inventory page lists owned items and allows supported consumables to
+be used.
+
+## Main application pages
+
+  -----------------------------------------------------------------------
+  Page                    Route                   Purpose
+  ----------------------- ----------------------- -----------------------
+  Landing                 `/`                     Introduces DungeonQuest
+                                                  and links to
+                                                  registration or login.
+
+  Register                `/register`             Creates a player
+                                                  account.
+
+  Login                   `/login`                Authenticates an
+                                                  existing player.
+
+  Lobby                   `/lobby`                Lists available rooms
+                                                  and allows joining by
+                                                  room code.
+
+  Dungeon selection       `/dungeons`             Displays dungeons and
+                                                  available play modes.
+
+  Game room               `/room/:code`           Shows the waiting lobby
+                                                  or active dungeon
+                                                  session.
+
+  Profile                 `/profile`              Displays the hero
+                                                  profile, health, level,
+                                                  and statistics.
+
+  Leaderboard             `/leaderboard`          Shows player rankings.
+
+  Inventory               `/inventory`            Displays items and
+                                                  available item actions.
+  -----------------------------------------------------------------------
+
+Most game pages are protected and require an authenticated player.
+
+## Technology stack
+
+### Client
+
+-   **React 18** --- component-based user interface.
+-   **Vite** --- development server and production bundler.
+-   **React Router** --- client-side routing.
+-   **Phaser 3** --- 2D game engine.
+-   **Zustand** --- lightweight client state management.
+-   **Axios** --- HTTP requests to the backend.
+-   **Socket.IO Client** --- real-time multiplayer connection.
+-   **Tailwind CSS** --- utility-first styling.
+
+### Server
+
+-   **Node.js** --- JavaScript runtime.
+-   **Express** --- REST API framework.
+-   **MongoDB and Mongoose** --- database and object modelling.
+-   **Socket.IO** --- real-time communication.
+-   **JWT and bcrypt** --- authentication and password hashing.
+-   **Zod** --- request validation.
+-   **Helmet, CORS and express-rate-limit** --- security-related
+    middleware.
+-   **Pino** --- application and HTTP logging.
+-   **Nanoid** --- unique question identifiers.
+
+## Project structure
+
+The repository is organised into separate client and server
+applications.
+
+``` text
+Dungeon-Crawler-Math-Code-Quest/
+├── client/
+│   ├── src/
+│   │   ├── components/       # Reusable UI and room lobby components
+│   │   ├── game/             # Phaser game, scenes, maps and textures
+│   │   ├── layouts/          # Application and authentication layouts
+│   │   ├── lib/              # API and Socket.IO client setup
+│   │   ├── pages/            # Landing, lobby, game, profile, etc.
+│   │   └── store/            # Zustand authentication state
+│   ├── .env.example
+│   └── package.json
+│
+├── server/
+│   ├── src/
+│   │   ├── config/           # Database, environment and logger setup
+│   │   ├── controllers/      # HTTP request controllers
+│   │   ├── errors/           # Application error classes and handlers
+│   │   ├── events/           # Internal game event system and handlers
+│   │   ├── middleware/       # Authentication, validation and rate limits
+│   │   ├── models/           # Mongoose models
+│   │   ├── providers/        # Local and external question providers
+│   │   ├── routes/           # REST API routes
+│   │   ├── services/         # Game, room, combat and progression logic
+│   │   ├── sockets/          # Socket.IO event handlers
+│   │   ├── utils/            # Shared server utilities
+│   │   ├── validators/       # Zod validation schemas
+│   │   ├── app.js
+│   │   └── server.js
+│   ├── .env.example
+│   └── package.json
+│
+└── README.md
+```
+
+## Requirements
+
+Install the following before running the project:
+
+-   Node.js (use a current supported LTS release).
+-   npm.
+-   MongoDB running locally or a MongoDB connection URI.
+-   Git (optional, for cloning and version control).
+
+## Installation and setup
+
+### 1. Get the project
+
+Clone your repository:
+
+``` bash
+git clone https://github.com/Rojankarki5656/Dungeon-Crawler-Math-Code-Quest.git
+cd Dungeon-Crawler-Math-Code-Quest
+```
+
+If you already have the project on your computer, open a terminal in its
+root folder instead.
+
+### 2. Configure the server
+
+``` bash
+cd server
+npm install
+cp .env.example .env
+```
+
+Open `server/.env` and set your MongoDB connection string and a strong
+JWT secret. See [Environment configuration](#environment-configuration).
+
+### 3. Seed the database
+
+Make sure MongoDB is running, then execute:
+
+``` bash
+npm run seed
+```
+
+The seed script inserts or updates the initial items, monsters, and
+dungeons. It also creates the configured admin account if that account
+does not already exist.
+
+### 4. Start the backend
+
+From the `server` directory:
+
+``` bash
+npm run dev
+```
+
+The default backend address is:
+
+``` text
+http://localhost:4000
+```
+
+The health endpoint is:
+
+``` text
+http://localhost:4000/api/health
+```
+
+### 5. Configure and start the client
+
+Open a second terminal:
+
+``` bash
+cd client
+npm install
+cp .env.example .env
+npm run dev
+```
+
+The Vite development server normally runs at:
+
+``` text
+http://localhost:5173
+```
+
+In development, the client is configured to use the Vite proxy, so the
+API and Socket.IO URL environment variables can remain blank unless your
+local configuration requires otherwise.
+
+## Environment configuration
+
+### Server environment (`server/.env`)
+
+  --------------------------------------------------------------------------------------------------------
+  Variable                              Description             Example / default
+  ------------------------------------- ----------------------- ------------------------------------------
+  `NODE_ENV`                            Runtime environment     `development`
+
+  `PORT`                                Backend port            `4000`
+
+  `CLIENT_ORIGIN`                       Allowed client origin   `http://localhost:5173`
+                                        for CORS                
+
+  `MONGO_URI`                           MongoDB connection      `mongodb://localhost:27017/dungeonquest`
+                                        string                  
+
+  `JWT_SECRET`                          Secret used to sign     Set a long, private value
+                                        authentication tokens   
+
+  `JWT_EXPIRES_IN`                      Token lifetime          `7d`
+
+  `COOKIE_NAME`                         Authentication cookie   `dq_token`
+                                        name                    
+
+  `COOKIE_SECURE`                       Whether the cookie      `false` locally
+                                        requires HTTPS          
+
+  `TEACHER_API_URL`                     Optional external       Blank by default
+                                        math-question API URL   
+
+  `TEACHER_API_KEY`                     Optional external API   Blank by default
+                                        key                     
+
+  `TEACHER_API_TIMEOUT`                 External API timeout in `5000`
+                                        milliseconds            
+
+  `TEACHER_API_ENABLED`                 Enables the optional    `false`
+                                        external provider       
+
+  `QUESTION_TTL_SECONDS`                How long a generated    `300`
+                                        question remains valid  
+
+  `CIRCUIT_BREAKER_FAILURE_THRESHOLD`   Failures before the     `3`
+                                        provider circuit opens  
+
+  `CIRCUIT_BREAKER_COOLDOWN_MS`         Circuit-breaker         `60000`
+                                        cooldown in             
+                                        milliseconds            
+
+  `ADMIN_EMAIL`                         Seed admin email        `admin@dungeonquest.local`
+
+  `ADMIN_USERNAME`                      Seed admin username     `admin`
+
+  `ADMIN_PASSWORD`                      Seed admin password     Set a private value
+  --------------------------------------------------------------------------------------------------------
+
+**Security:** Never commit your real `.env` file, JWT secret, API key,
+or production admin password to Git. Change all development defaults
+before deployment.
+
+### Client environment (`client/.env`)
+
+For a standard local Vite setup, the example file can remain unchanged.
+For a separate or deployed backend, configure:
+
+``` env
+VITE_API_URL=https://your-api-domain.example/api
+VITE_SOCKET_URL=https://your-api-domain.example
+```
+
+Use your actual deployed URLs. Do not include secrets in client-side
+`VITE_` variables because they are exposed to the browser.
+
+## Database seed data
+
+Run this command from the `server` directory:
+
+``` bash
+npm run seed
+```
+
+It creates or updates the initial:
+
+-   Six dungeon definitions.
+-   Five monster definitions.
+-   Six item definitions.
+-   Admin account, if it does not already exist.
+-   Starting health potions for existing player accounts that need them.
+
+The seed operation uses upserts for the game definitions, so running it
+again updates those records rather than blindly inserting duplicate
+dungeon, monster, and item definitions.
+
+## API overview
+
+All API routes are mounted under `/api`. Most game endpoints require
+authentication.
+
+  ------------------------------------------------------------------------------------
+  Area                    Endpoint                             Purpose
+  ----------------------- ------------------------------------ -----------------------
+  Health                  `GET /api/health`                    Checks whether the
+                                                               server is running.
+
+  Auth                    `POST /api/auth/register`            Registers a player.
+
+  Auth                    `POST /api/auth/login`               Logs in a player.
+
+  Auth                    `POST /api/auth/logout`              Logs out.
+
+  Auth                    `GET /api/auth/me`                   Returns the current
+                                                               authenticated user.
+
+  Rooms                   `GET /api/game/rooms`                Lists open public
+                                                               rooms.
+
+  Rooms                   `POST /api/game/rooms`               Creates a game room.
+
+  Rooms                   `GET /api/game/rooms/:code`          Gets room information.
+
+  Rooms                   `POST /api/game/rooms/:code/join`    Joins a room.
+
+  Rooms                   `POST /api/game/rooms/:code/start`   Starts a waiting
+                                                               multiplayer room (host
+                                                               only).
+
+  Rooms                   `POST /api/game/rooms/:code/leave`   Leaves a room.
+
+  Dungeons                `GET /api/dungeons`                  Lists available
+                                                               dungeons and unlock
+                                                               status.
+
+  Dungeons                `GET /api/dungeons/:id`              Gets dungeon details.
+
+  Dungeons                `POST /api/dungeons/:id/unlock`      Unlocks an eligible
+                                                               dungeon.
+
+  Game                    `POST /api/game/questions`           Requests a math
+                                                               question.
+
+  Game                    `POST /api/game/answers`             Submits an answer.
+
+  Game                    `GET /api/game/sessions/:id`         Gets game session
+                                                               information.
+
+  Players                 `GET /api/players/profile`           Gets the player
+                                                               profile.
+
+  Players                 `GET /api/players/stats`             Gets player statistics.
+
+  Players                 `GET /api/players/leaderboard`       Gets leaderboard data.
+
+  Inventory               `GET /api/inventory`                 Lists inventory items.
+
+  Inventory               `POST /api/inventory/use`            Uses a supported item.
+  ------------------------------------------------------------------------------------
+
+The server validates incoming requests and returns structured JSON
+responses. Refer to the route, controller, and service files for the
+exact request and response schemas.
+
+## Real-time features
+
+Socket.IO is used for live multiplayer communication. The server
+authenticates socket connections and registers handlers for:
+
+-   Room membership and player join/leave updates.
+-   Player movement.
+-   Room chat.
+-   Combat and monster updates.
+-   Room start notifications.
+
+The HTTP API handles actions such as creating, joining, and starting
+rooms, while Socket.IO broadcasts relevant changes to connected players.
+
+## Running the project
+
+For local development, run the server and client in separate terminals.
+
+**Terminal 1 --- backend**
+
+``` bash
+cd server
+npm run dev
+```
+
+**Terminal 2 --- frontend**
+
+``` bash
+cd client
+npm run dev
+```
+
+Then open `http://localhost:5173` in your browser.
+
+## Production build
+
+Build the client:
+
+``` bash
+cd client
+npm run build
+```
+
+Vite writes the production files to `client/dist`. You can preview the
+build locally with:
+
+``` bash
+npm run preview
+```
+
+Start the server in production mode from the `server` directory:
+
+``` bash
+npm start
+```
+
+Before deploying, configure production MongoDB, HTTPS, CORS origins,
+secure cookies, JWT secrets, and client API/socket URLs.
+
+## Notes for contributors
+
+-   Keep client UI components separate from Phaser game logic.
+-   Keep authoritative game rules, rewards, validation, and room
+    capacity checks on the server.
+-   Validate new API inputs with the existing Zod schemas.
+-   Use the service layer for business logic rather than placing it
+    directly in route handlers.
+-   Use Socket.IO for state that needs to be communicated to connected
+    players in real time.
+-   Do not commit `.env`, credentials, build output, or `node_modules`.
+-   Test both solo and online flows after changing shared room or game
+    logic.
+
+## Current project scope
+
+This README describes the features and seeded game content present in
+the project source used to prepare it. Some systems may be extended as
+development continues. Update this document whenever routes, gameplay
+rules, dungeon content, setup steps, or environment variables change.
+
+------------------------------------------------------------------------
+
+**DungeonQuest --- Mathoria Awaits.**\
+*Explore together. Solve to survive. Become a legend.*
