@@ -3,6 +3,7 @@ import { useAuthStore } from "../store/authStore";
 import { HealthBar } from "./ui/Bars";
 import { CoinBadge } from "./ui/CoinBadge";
 import { PixelButton } from "./ui/PixelButton";
+import { AudioControls } from "./AudioControls";
 
 const links = [
   { to: "/lobby", label: "Lobby" },
@@ -59,6 +60,7 @@ export function NavBar() {
             </div>
             <div className="font-mono text-sm text-gold-bright">{user.username}</div>
           </div>
+          <AudioControls />
           <PixelButton variant="secondary" size="sm" onClick={onLogout}>
             Logout
           </PixelButton>
